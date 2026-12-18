@@ -310,11 +310,14 @@ fn build_repo(dir: &Path) -> bool {
     if !git(&["init", "-q", "-b", "main"]) || !git(&["add", "."]) {
         return false;
     }
-    // 仓库自己的配置：winc 提交时不依赖本机的全局身份和签名设置。直接写入配置文件，每个仓库
-    // 少启动三次 git 进程。
+    // 仓库自己的配置：winc 提交和建标签时不依赖本机的全局身份和签名设置（全局开启
+    // `tag.gpgsign` 时，不带说明的 `git tag` 会因要求签名而失败）。直接写入配置文件，每个仓库
+    // 少启动几次 git 进程。
     let config = dir.join(".git/config");
     let mut text = std::fs::read_to_string(&config).unwrap_or_default();
-    text.push_str("[user]\n\tname = t\n\temail = t@t\n[commit]\n\tgpgsign = false\n");
+    text.push_str(
+        "[user]\n\tname = t\n\temail = t@t\n[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n",
+    );
     if std::fs::write(&config, text).is_err() {
         return false;
     }

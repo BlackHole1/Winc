@@ -86,7 +86,7 @@ fn plugin_clone_allows_only_https_and_shallow_clones_when_file_is_enabled() {
     std::fs::create_dir(&source).unwrap();
     git.init(&source).unwrap();
     commit_first(&git, &source);
-    git.operate(&source, &["tag", "v1.0.0"]).unwrap();
+    tag(&git, &source, "v1.0.0");
     git.operate(&source, &["branch", "extra"]).unwrap();
     commit_first(&git, &source);
     let expected_head = git.head_commit(&source, &Cancel::default()).unwrap();
@@ -141,7 +141,7 @@ fn a_remote_name_is_never_parsed_as_an_option() {
     let dir = crate::test_util::scratch("remote-option");
     let root = winc_config::files::canonicalize(&dir).unwrap();
     first_commit(&root);
-    git.operate(&root, &["tag", "x"]).unwrap();
+    tag(&git, &root, "x");
 
     // `--receive-pack` 被当成选项时，`refs/tags/x` 成了要推送到的本地仓库，脚本随之运行。
     let script = root.join("evil");
@@ -169,7 +169,7 @@ fn a_tag_can_be_pushed_and_deleted_from_the_remote() {
     let source = root.join("source");
     std::fs::create_dir(&source).unwrap();
     first_commit(&source);
-    git.operate(&source, &["tag", "x"]).unwrap();
+    tag(&git, &source, "x");
     git.operate(&root, &["init", "--bare", "bare"]).unwrap();
     let bare = root.join("bare");
     let url = bare.to_str().unwrap();
@@ -215,7 +215,7 @@ fn a_remote_branch_can_be_deleted() {
     };
     assert!(exists());
     // 同名标签不能让 `push --delete` 歧义：删除的是分支引用。
-    git.operate(&source, &["tag", "feat"]).unwrap();
+    tag(&git, &source, "feat");
     git.operate(
         &source,
         &["push", "--end-of-options", "origin", "refs/tags/feat"],
@@ -258,4 +258,10 @@ fn commit_first(git: &Git, root: &Path) {
         "first",
     ];
     git.operate(root, &commit).unwrap();
+}
+
+/// 建轻量标签，不受本机全局的 `tag.gpgsign` 影响：开启时不带说明的 `git tag` 要求签名而失败。
+fn tag(git: &Git, root: &Path, name: &str) {
+    git.operate(root, &["-c", "tag.gpgsign=false", "tag", name])
+        .unwrap();
 }
